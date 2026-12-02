@@ -90,18 +90,34 @@ class LogisticRegression:
 
     def _penalty_value(self, w: np.ndarray) -> float:
         """Nilai R(w)."""
-        # TODO(step 2): hitung R(w) sesuai self.penalty (lihat docstring modul)
-        raise NotImplementedError
+        w2 = np.sum(w ** 2)
+        w1 = np.sum(np.abs(w))
+        if self.penalty is None:
+            return 0.0
+        if self.penalty == "l2":
+            return self.lam / 2 * w2
+        if self.penalty == "l1":
+            return self.lam * w1
+        a = self.l1_ratio  # elasticnet
+        return self.lam * (a * w1 + (1 - a) / 2 * w2)
 
     def _penalty_grad(self, w: np.ndarray) -> np.ndarray:
         """Gradien (atau subgradien untuk L1) dari R(w) terhadap w."""
-        # TODO(step 2): l2 -> lam*w, l1 -> lam*sign(w), elasticnet -> gabungan
-        raise NotImplementedError
+        if self.penalty is None:
+            return np.zeros_like(w)
+        if self.penalty == "l2":
+            return self.lam * w
+        if self.penalty == "l1":
+            return self.lam * np.sign(w)
+        a = self.l1_ratio
+        return self.lam * (a * np.sign(w) + (1 - a) * w)
 
     def _loss(self, X: np.ndarray, y: np.ndarray) -> float:
         """Log-loss rata-rata + R(w)."""
-        # TODO(step 2): pakai eps agar tidak log(0)
-        raise NotImplementedError
+        eps = 1e-12
+        p = np.clip(self._sigmoid(X @ self.w_ + self.b_), eps, 1 - eps)
+        log_loss = -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
+        return log_loss + self._penalty_value(self.w_)
 
     # ------------------------------------------------------------------ #
     # API utama
@@ -116,10 +132,34 @@ class LogisticRegression:
         self.w_ = np.zeros(X.shape[1])
         self.b_ = 0.0
         self.history_ = {"loss": [], "w": [], "b": []}
+        n = X.shape[0]
+        batch = n if self.batch_size is None else self.batch_size
+        prev_loss = np.inf
 
-        # TODO(step 2): loop epoch -> (shuffle + mini-batch) -> hitung p, dw, db
-        #               -> update w, b -> catat history_ -> cek early stopping (tol)
-        raise NotImplementedError
+        for epoch in range(self.n_epochs):
+            idx = rng.permutation(n)                 # acak urutan data tiap epoch
+            for start in range(0, n, batch):
+                j = idx[start:start + batch]
+                Xb, yb = X[j], y[j]
+                err = self._sigmoid(Xb @ self.w_ + self.b_) - yb      # (p - y)
+                dw = Xb.T @ err / len(j) + self._penalty_grad(self.w_)
+                db = err.mean()                                       # bias tidak diregularisasi
+                self.w_ -= self.lr * dw
+                self.b_ -= self.lr * db
+
+            loss = self._loss(X, y)
+            self.history_["loss"].append(loss)
+            self.history_["w"].append(self.w_.copy())
+            self.history_["b"].append(self.b_)
+
+            if self.verbose and epoch % 100 == 0:
+                print(f"epoch {epoch:4d} | loss {loss:.5f}")
+            if abs(prev_loss - loss) < self.tol:     # early stopping
+                break
+            prev_loss = loss
+
+        self.n_iter_ = epoch + 1
+        return self
 
     def predict_proba(self, X) -> np.ndarray:
         """Probabilitas kelas 1 (phishing), shape (n,)."""
