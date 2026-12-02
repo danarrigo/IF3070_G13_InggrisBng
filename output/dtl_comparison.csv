@@ -1,0 +1,5 @@
+Model,Accuracy,Precision,Recall,F1,AUC,LogLoss,Node
+Scratch ID3,0.8947,0.8947,0.8958,0.8952,0.9462,1.1701,215
+sklearn ID3 (entropy),0.8953,0.8938,0.8983,0.896,0.9481,1.1053,215
+sklearn C4.5 (entropy + ccp),0.8978,0.8896,0.9094,0.8994,0.9542,0.7751,153
+sklearn CART (gini),0.9202,0.927,0.9132,0.92,0.9582,0.5439,193
