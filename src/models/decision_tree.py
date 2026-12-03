@@ -1,3 +1,22 @@
+"""
+Decision Tree from scratch (NumPy saja): ID3 yang diperluas untuk atribut numerik dan
+kategorikal, dengan Cost-Complexity Pruning (CCP).
+
+Metode dan sumber:
+- Kriteria pemisahan: entropy dan information gain (ID3).
+    J. R. Quinlan, "Induction of Decision Trees," Machine Learning, 1(1), 81-106, 1986.
+    T. M. Mitchell, "Machine Learning," McGraw-Hill, 1997, Bab 3.
+- Atribut numerik: threshold di titik tengah dua nilai terurut yang bersebelahan,
+    dipilih berdasarkan information gain terbesar (Mitchell, 1997, Bab 3.7.2).
+- Nilai kosong numerik diisi median data latih (bagian dari model).
+- Cost-Complexity Pruning (weakest-link pruning), metode di luar materi kelas:
+    L. Breiman, J. Friedman, R. Olshen, C. Stone, "Classification and Regression
+    Trees," Wadsworth, 1984, Bab 3.
+- Materi kelas: N. U. Maulidevi, "Decision Tree Learning," IF3170 Inteligensi
+    Artifisial, Edunex ITB; S. Russell dan P. Norvig, "Artificial Intelligence: A Modern
+    Approach," 4th ed., 2021, Bab 19.3 (pseudo-code DTL).
+"""
+
 import pickle
 from dataclasses import dataclass, field
 from numbers import Real
@@ -144,6 +163,7 @@ class DecisionTree:
         ) / sample_count
 
         gains = parent_entropy - weighted_entropy
+        gains = np.round(gains, 12)
         best_index = np.argmax(gains)
         cut = cuts[best_index]
 
@@ -289,7 +309,15 @@ class DecisionTree:
         return best
 
     def prune_ccp(self, ccp_alpha):
-        """Pangkas weakest link berulang selama alpha efektif <= ccp_alpha."""
+        """Cost-Complexity Pruning (Breiman dkk., 1984, Bab 3).
+
+        Untuk setiap node internal t dengan subtree T_t, alpha efektif adalah
+            alpha(t) = (R(t) - R(T_t)) / (|daun(T_t)| - 1)
+        dengan R(.) = error klasifikasi (proporsi sampel salah). Ini kenaikan error per daun
+        yang dihemat jika T_t diganti satu daun. Node dengan alpha terkecil (weakest link)
+        dipangkas berulang selama alpha-nya <= ccp_alpha. ccp_alpha lebih besar berarti
+        pohon lebih kecil: bias naik, varians turun, sehingga overfitting berkurang.
+        """
         if self.root is None:
             raise ValueError('Call fit before pruning.')
         while self.root.children:
