@@ -1,22 +1,45 @@
 # IF3070 G13 - InggrisBng
 
-Repository tugas kelompok 13 mata kuliah IF3070.
+Repository Tugas Besar 2 (Supervised Learning) kelompok 13 mata kuliah IF3070 Dasar Inteligensi Artifisial 2026/2027. Repository ini berisi implementasi from scratch Decision Tree Learning, Logistic Regression, Naive Bayes, dan Linear Regression, perbandingannya dengan scikit-learn, serta submisi Kaggle untuk task klasifikasi dan regresi.
 
 ## Struktur Repository
 
 ```
 .
-├── src/        # Source code
-├── docs/       # Laporan dalam format .pdf
-├── output/     # Hasil run algoritma
+├── src/
+│   ├── classification.ipynb    # Notebook klasifikasi phishing
+│   ├── regression.ipynb        # Notebook regresi rating pemain
+│   ├── models/                 # Model from scratch (NumPy)
+│   │   ├── decision_tree.py
+│   │   ├── logistic_regression.py
+│   │   ├── naive_bayes.py
+│   │   └── linear_regression.py
+│   ├── preprocessing.py        # Transformasi fitur klasifikasi (binning, MDLP, pipeline model)
+│   └── visualization.py        # Visualisasi bonus (gambar tree, video loss, graf Naive Bayes)
+├── docs/                       # Laporan dalam format .pdf
+├── output/                     # Hasil run: model tersimpan, submisi Kaggle, tabel tuning, gambar
+├── requirements.txt
 └── README.md
 ```
 
-| Folder      | Isi                                                                                                                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`      | Source code implementasi algoritma.                                                                                                                                                                  |
-| `docs/`     | Laporan .pdf: Cover, Deskripsi Persoalan, Pembahasan, Kesimpulan dan Saran, Pembagian Tugas, Referensi, Lampiran Form Penggunaan Generative AI.                                                    |
-| `output/`   | Hasil run algoritma.                                                                                                                                                                                 |
+## Implementasi
+
+| Task | Model from scratch | Pembanding scikit-learn |
+| ---- | ------------------ | ----------------------- |
+| Klasifikasi | Decision Tree Learning (ID3, dengan threshold untuk fitur numerik; menangani fitur numerik, kategorikal, dan nilai kosong) | `DecisionTreeClassifier` (ID3, C4.5, CART) |
+| Klasifikasi | Logistic Regression dengan regularisasi L1, L2, dan Elastic Net | `LogisticRegression` |
+| Klasifikasi | Naive Bayes campuran (kategorikal + Gaussian) | `CategoricalNB`, `GaussianNB` |
+| Regresi | Linear Regression dengan gradient descent, L2, L1, dan normal equation sebagai pembanding | `LinearRegression`, `Ridge`, `Lasso` |
+
+Dari pilihan Logistic Regression atau KNN, kelompok memilih Logistic Regression. Semua model dapat disimpan dan dimuat ulang (`save` / `load`).
+
+Bonus yang dikerjakan:
+
+- Gambar percabangan Decision Tree dengan parameter top-N (`output/dtl_tree_top5.png`, `output/dtl_tree_top12.png`).
+- Video kontur log-loss dan lintasan parameter Logistic Regression (`output/logreg_loss.mp4`).
+- Graf hubungan antarfitur dan kelas Naive Bayes (`output/nb_graph.png`).
+- Algoritma optimasi: Cost-Complexity Pruning (Decision Tree), Adam (Logistic Regression), dan diskretisasi MDLP (Naive Bayes).
+- Cost-sensitive classification dengan biaya False Negative dua kali False Positive (`output/cost_sensitive.csv`, `output/cost_vs_threshold.png`).
 
 ## Dataset
 
@@ -30,7 +53,7 @@ Tugas ini memakai dua dataset dari Kaggle:
 Prasyarat: Python 3.13 dan Git.
 
 ```bash
-git clone <url-repo>
+git clone https://github.com/danarrigo/IF3070_G13_InggrisBng.git
 cd IF3070_G13_InggrisBng
 python3.13 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -38,6 +61,8 @@ pip install -r requirements.txt
 ```
 
 Untuk mengunduh dataset dengan CLI Kaggle, siapkan API token di `~/.kaggle/kaggle.json` (lihat [dokumentasi Kaggle](https://www.kaggle.com/docs/api)).
+
+Video bonus Logistic Regression disimpan sebagai `.mp4` jika ffmpeg tersedia (misalnya lewat `pip install imageio-ffmpeg`); tanpa ffmpeg, video disimpan sebagai `.gif`.
 
 ## Menjalankan Program
 
@@ -52,27 +77,38 @@ Untuk mengunduh dataset dengan CLI Kaggle, siapkan API token di `~/.kaggle/kaggl
    rm data/classification/*.zip data/regression/*.zip
    ```
 
-2. Jalankan notebook dari atas ke bawah:
+2. Jalankan notebook dari atas ke bawah (`jupyter lab`, lalu Run All):
    - `src/classification.ipynb` untuk klasifikasi phishing (membaca `data/classification/`).
    - `src/regression.ipynb` untuk regresi rating pemain (membaca `data/regression/`).
 
-   Hasil run ditulis ke `output/`.
+   Notebook dapat dijalankan dari root repository maupun dari folder `src/`. Seed acak ditetapkan di awal notebook sehingga hasilnya reproducible. Seleksi fitur Naive Bayes (backward elimination, sekitar 30 menit) dilewati secara default; hasilnya sudah tersimpan di notebook, dan dapat diulang dengan `JALANKAN_SELEKSI = True`.
 
-Implementasi from scratch berada di `src/`.
+3. Hasil run ditulis ke `output/`:
+   - Submisi Kaggle klasifikasi: `submission_decision_tree_v2.csv`, `submission_naive_bayes_v2.csv`, `submission_logistic_regression_v2.csv`.
+   - Submisi Kaggle regresi: `submission_regression.csv`.
+   - Model tersimpan (`*.pkl`), tabel tuning (`*_tuning.csv`), dan gambar evaluasi (`*.png`).
 
 ## Pembagian Tugas
 
 | Anggota | NIM | Tugas |
 | ------- | --- | ----- |
-| Daniel | 18224031 | Linear Regression |
-| Dani | 18224107 | Decision Tree Learning (DTL) |
-| Krisna | 18224091 | Naive Bayes |
-| Kenneth | 18224093 | Logistic Regression / KNN |
-| Jacko | 18224101 | Logistic Regression / KNN + Bonus |
+| Daniel | 18224031 | Linear Regression, notebook regresi |
+| Dani | 18224107 | Decision Tree Learning (ID3) |
+| Krisna | 18224091 | Naive Bayes, integrasi notebook klasifikasi |
+| Kenneth | 18224093 | Logistic Regression (L1, L2, Elastic Net) |
+| Jacko | 18224101 | Bonus: CCP, Adam, MDLP, visualisasi, cost-sensitive classification |
 
 ## Referensi
 
-1. A. Beck dan M. Teboulle, "A Fast Iterative Shrinkage-Thresholding Algorithm for Linear Inverse Problems," *SIAM Journal on Imaging Sciences*, vol. 2, no. 1, hlm. 183-202, 2009. Dipakai untuk update L1 (soft-thresholding) pada Linear Regression.
-2. N. Parikh dan S. Boyd, "Proximal Algorithms," *Foundations and Trends in Optimization*, vol. 1, no. 3, hlm. 127-239, 2014. Dipakai untuk proximal gradient descent pada Linear Regression L1.
-
-<!-- TODO: referensi lain -->
+1. N. U. Maulidevi, "Introduction to Learning and Supervised Learning," IF3170 Inteligensi Artifisial, Edunex ITB, 2026.
+2. E. Ferdian, "Data Preparation," IF3170 Inteligensi Artifisial, Edunex ITB, 2026.
+3. N. U. Maulidevi, "IF3270 DTL-03: Basic DTL Algorithm (ID3)," "DTL-04: Information Gain," dan "Issues in DTL-02/03: Continuous-valued Attribute, Missing Attribute Values," YouTube, 2021.
+4. M. L. Khodra, "Logistic Regression: What & Why" dan "Logistic Regression: Stochastic Gradient Ascent," YouTube, 2021.
+5. N. U. Maulidevi, "Bayes Net," IF3170 Inteligensi Artifisial, Edunex ITB, 2024.
+6. T. M. Mitchell, *Machine Learning*. McGraw-Hill, 1997.
+7. L. Breiman, J. H. Friedman, R. A. Olshen, dan C. J. Stone, *Classification and Regression Trees*. Wadsworth, 1984. Dipakai untuk Cost-Complexity Pruning pada Decision Tree.
+8. D. P. Kingma dan J. Ba, "Adam: A Method for Stochastic Optimization," dalam *Proc. International Conference on Learning Representations (ICLR)*, 2015. Dipakai untuk optimizer Adam pada Logistic Regression.
+9. U. M. Fayyad dan K. B. Irani, "Multi-Interval Discretization of Continuous-Valued Attributes for Classification Learning," dalam *Proc. 13th International Joint Conference on Artificial Intelligence (IJCAI)*, 1993, hlm. 1022-1027. Dipakai untuk diskretisasi MDLP pada Naive Bayes.
+10. A. Beck dan M. Teboulle, "A Fast Iterative Shrinkage-Thresholding Algorithm for Linear Inverse Problems," *SIAM Journal on Imaging Sciences*, vol. 2, no. 1, hlm. 183-202, 2009. Dipakai untuk update L1 (soft-thresholding) pada Linear Regression.
+11. N. Parikh dan S. Boyd, "Proximal Algorithms," *Foundations and Trends in Optimization*, vol. 1, no. 3, hlm. 127-239, 2014. Dipakai untuk proximal gradient descent pada Linear Regression L1.
+12. scikit-learn User Guide, "Linear Models," "Naive Bayes," dan "Decision Trees," https://scikit-learn.org/stable/user_guide.html.
