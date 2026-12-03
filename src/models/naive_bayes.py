@@ -2,7 +2,6 @@
 Naive Bayes from scratch (hanya NumPy) untuk klasifikasi.
 
 Teorema Bayes + asumsi naif (fitur independen jika kelas diketahui):
-
     P(c | x)  ∝  P(c) * P(x_1 | c) * P(x_2 | c) * ... * P(x_d | c)
 
 Model ini "Mixed": fitur diskret memakai tabel frekuensi (Categorical),
@@ -23,17 +22,20 @@ import numpy as np
 
 
 class NaiveBayes:
-    def __init__(self, alpha=1.0, var_smoothing=1e-9, max_categories=10):
+    def __init__(self, alpha=1.0, var_smoothing=1e-9, max_categories=10, class_weight=None):
         """
         alpha          : Laplace smoothing untuk fitur kategorikal (1.0 = add-one).
         var_smoothing  : porsi varians terbesar yang ditambahkan ke semua varians,
                          agar tidak ada pembagian dengan nol.
         max_categories : kolom bernilai bulat dengan jumlah nilai unik <= ini
                          dianggap kategorikal; selain itu dianggap kontinu.
+        class_weight   : None atau dict {kelas: bobot}, mis. {0: 1, 1: 2}. Prior tiap
+                         kelas dikali bobotnya (cost-sensitive).
         """
         self.alpha = alpha
         self.var_smoothing = var_smoothing
         self.max_categories = max_categories
+        self.class_weight = class_weight  # BARU
 
     # ------------------------------------------------------------------ fit
     def fit(self, X, y):
@@ -43,6 +45,9 @@ class NaiveBayes:
 
         # 1) Prior: log P(c)
         self.log_prior_ = np.log([np.mean(y == c) for c in self.classes_])
+        if self.class_weight is not None:
+            self.log_prior_ = self.log_prior_ + np.log(
+                [self.class_weight[c] for c in self.classes_])
 
         # 2) Tentukan tipe setiap kolom
         self.is_categorical_ = np.array([self._is_categorical(X[:, j]) for j in range(X.shape[1])])
@@ -78,11 +83,11 @@ class NaiveBayes:
     def _joint_log_likelihood(self, X):
         """log P(c) + sum_j log P(x_j | c), shape (n_sampel, n_kelas)."""
         jll = np.tile(self.log_prior_, (X.shape[0], 1))
-
+        
         for j in self.cat_cols_:
             values, col = self.cat_values_[j], X[:, j]
             idx = np.clip(np.searchsorted(values, col), 0, len(values) - 1)
-            known = values[idx] == col          # False untuk NaN dan nilai yang tidak pernah dilihat
+            known = values[idx] == col   # False untuk NaN dan nilai yang tidak pernah dilihat
             jll[known] += self.cat_log_prob_[j][idx[known]]
 
         Xn = X[:, self.num_cols_]
@@ -95,7 +100,7 @@ class NaiveBayes:
     def predict_proba(self, X):
         """P(c | x) untuk setiap kelas (setiap baris berjumlah 1)."""
         jll = self._joint_log_likelihood(np.asarray(X, dtype=float))
-        jll -= jll.max(axis=1, keepdims=True)           # log-sum-exp agar stabil
+        jll -= jll.max(axis=1, keepdims=True)          # log-sum-exp agar stabil
         proba = np.exp(jll)
         return proba / proba.sum(axis=1, keepdims=True)
 
@@ -118,4 +123,4 @@ class NaiveBayes:
 
     def __repr__(self):
         return (f"NaiveBayes(alpha={self.alpha}, var_smoothing={self.var_smoothing}, "
-                f"max_categories={self.max_categories})")
+                f"max_categories={self.max_categories}, class_weight={self.class_weight})")

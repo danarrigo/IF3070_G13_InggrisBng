@@ -29,6 +29,78 @@ class Binning:
             df[kolom] = np.where(df[kolom].isna(), np.nan, kode)
         return df
 
+class BinningMDLP(Binning):
+    """Diskretisasi supervised Fayyad & Irani (1993): potong di titik yang memaksimalkan
+    information gain, berhenti dengan kriteria MDL. Jumlah bin ditentukan data (tanpa n_bins)."""
+
+    def __init__(self, maks_diskret=20):
+        self.maks_diskret = maks_diskret
+
+    @staticmethod
+    def _H(c):
+        c = np.asarray(c, float)
+        p = c / c.sum(axis=-1, keepdims=True)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            lg = np.where(p > 0, np.log2(p), 0.0)
+        return -(p * lg).sum(axis=-1)
+
+    def fit(self, df, y):
+        y = np.asarray(y)
+        self.classes_ = np.unique(y)
+        yi = np.searchsorted(self.classes_, y)
+        self.batas_ = {}
+        for kolom in df.columns:
+            nilai = df[kolom].to_numpy(float)
+            ada = ~np.isnan(nilai)
+            v, lab = nilai[ada], yi[ada]
+            if (v % 1 == 0).all() and np.unique(v).size <= self.maks_diskret:
+                continue   # sudah diskret
+            urut = np.argsort(v, kind='stable')
+            cuts = []
+            self._mdlp(v[urut], lab[urut], cuts)
+            self.batas_[kolom] = np.array(sorted(cuts))
+        return self
+
+    def _mdlp(self, v, lab, cuts):
+        n, k = len(v), len(self.classes_)
+        titik = np.flatnonzero(v[:-1] < v[1:]) + 1
+        if n < 2 or titik.size == 0:
+            return
+        cum = np.cumsum(np.eye(k)[lab], axis=0)
+        total = cum[-1]
+        kiri = cum[titik - 1]
+        kanan = total - kiri
+        nl = titik.astype(float)
+        e_split = (nl * self._H(kiri) + (n - nl) * self._H(kanan)) / n
+        i = int(np.argmin(e_split))
+        t = titik[i]
+        ent = self._H(total[None, :])[0]
+        gain = ent - e_split[i]
+        k0, k1, k2 = (np.count_nonzero(total), np.count_nonzero(kiri[i]),
+                      np.count_nonzero(kanan[i]))
+        delta = np.log2(3 ** k0 - 2) - (k0 * ent
+                                        - k1 * self._H(kiri[i][None])[0]
+                                        - k2 * self._H(kanan[i][None])[0])
+        if gain <= (np.log2(n - 1) + delta) / n:  # kriteria MDL: tolak potongan
+            return
+        cuts.append((v[t - 1] + v[t]) / 2)
+        self._mdlp(v[:t], lab[:t], cuts)
+        self._mdlp(v[t:], lab[t:], cuts)
+
+
+class FiturNBMDLP:
+    """Seperti FiturNB, tetapi binning supervised (MDLP). Butuh y saat fit."""
+    butuh_y = True
+
+    def __init__(self, buang=()):
+        self.buang = list(buang)
+
+    def fit(self, df, y):
+        self.binning_ = BinningMDLP().fit(df, y)
+        return self
+
+    def transform(self, df):
+        return self.binning_.transform(df).drop(columns=self.buang)
 
 class FiturLinear:
     """Fitur asli (log1p + median + standarisasi) digabung one-hot hasil binning."""
@@ -49,7 +121,7 @@ class FiturLinear:
         kelompok = self.binning_.transform(df)
         self.kategori_ = {}
         for kolom in kelompok.columns:
-            if kelompok[kolom].nunique() > 2:              # fitur 0/1 tidak perlu one-hot
+            if kelompok[kolom].nunique() > 2:  # fitur 0/1 tidak perlu one-hot
                 frek = kelompok[kolom].value_counts()
                 self.kategori_[kolom] = sorted(frek[frek >= self.min_frek].index)
         return self
@@ -96,8 +168,12 @@ class ModelLengkap:
         self.model = model
 
     def fit(self, df, y):
-        self.fitur.fit(df)                         # statistik hanya dari data yang diberikan
-        self.model.fit(self.fitur.transform(df), np.asarray(y))
+        y = np.asarray(y)
+        if getattr(self.fitur, 'butuh_y', False):
+            self.fitur.fit(df, y)           # statistik hanya dari data yang diberikan
+        else:
+            self.fitur.fit(df)
+        self.model.fit(self.fitur.transform(df), y)
         return self
 
     def predict_proba(self, df):
