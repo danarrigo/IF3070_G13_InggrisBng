@@ -1,20 +1,40 @@
 """
-Decision Tree from scratch (NumPy saja): ID3 yang diperluas untuk atribut numerik dan
-kategorikal, dengan Cost-Complexity Pruning (CCP).
+Decision Tree Learning from scratch (NumPy saja) dengan algoritma ID3 yang diperluas.
 
-Metode dan sumber:
-- Kriteria pemisahan: entropy dan information gain (ID3).
-    J. R. Quinlan, "Induction of Decision Trees," Machine Learning, 1(1), 81-106, 1986.
-    T. M. Mitchell, "Machine Learning," McGraw-Hill, 1997, Bab 3.
-- Atribut numerik: threshold di titik tengah dua nilai terurut yang bersebelahan,
-    dipilih berdasarkan information gain terbesar (Mitchell, 1997, Bab 3.7.2).
-- Nilai kosong numerik diisi median data latih (bagian dari model).
-- Cost-Complexity Pruning (weakest-link pruning), metode di luar materi kelas:
-    L. Breiman, J. Friedman, R. Olshen, C. Stone, "Classification and Regression
-    Trees," Wadsworth, 1984, Bab 3.
-- Materi kelas: N. U. Maulidevi, "Decision Tree Learning," IF3170 Inteligensi
-    Artifisial, Edunex ITB; S. Russell dan P. Norvig, "Artificial Intelligence: A Modern
-    Approach," 4th ed., 2021, Bab 19.3 (pseudo-code DTL).
+Kriteria pemilihan atribut (S = sampel di node, S_v = sampel di cabang v):
+
+    H(S)    = - sum_c p(c) * log2 p(c)
+    Gain(A) = H(S) - sum_v (|S_v| / |S|) * H(S_v)
+
+Di setiap node dipilih atribut dengan information gain terbesar, lalu pohon dibangun
+secara rekursif sampai kondisi berhenti terpenuhi.
+
+Perluasan dari ID3 dasar:
+- Atribut numerik     : split biner (<= threshold), kandidat threshold adalah titik tengah
+                        dua nilai berurutan yang berbeda.
+- Atribut kategorikal : satu cabang untuk setiap kategori.
+- Nilai kosong        : numerik diisi median data latih, kategorikal menjadi kategori None.
+- Pre-pruning         : max_depth, min_samples_split, min_samples_leaf, min_gain.
+- Post-pruning (bonus): Cost-Complexity Pruning (CCP) memangkas node dengan alpha terkecil
+                        selama alpha <= ccp_alpha (N = jumlah sampel di akar):
+
+    alpha(t) = (error(t) - error(T_t)) / (N * (|daun(T_t)| - 1))
+
+  error = jumlah sampel yang salah diklasifikasikan, bukan entropy seperti di scikit-learn.
+
+Referensi:
+- N. U. Maulidevi, "IF3270 DTL-03: Basic DTL Algorithm (ID3)," YouTube, 2021,
+  https://www.youtube.com/watch?v=uSTgx9NiEHQ
+- N. U. Maulidevi, "IF3270 DTL-04: Information Gain," YouTube, 2021,
+  https://www.youtube.com/watch?v=aVE7xQJNuCA
+- N. U. Maulidevi, "IF3270 Issues in DTL-02: Continuous-valued Attribute," YouTube, 2021,
+  https://www.youtube.com/watch?v=7x-62Kqj04k
+- N. U. Maulidevi, "IF3270 Issues in DTL-03: Missing Attribute Values," YouTube, 2021,
+  https://www.youtube.com/watch?v=ZR7l0FYZLF8
+- J. R. Quinlan, "Induction of Decision Trees," Machine Learning, vol. 1, hlm. 81-106, 1986.
+- T. M. Mitchell, "Machine Learning," McGraw-Hill, 1997, Bab 3.
+- L. Breiman, J. H. Friedman, R. A. Olshen, dan C. J. Stone, "Classification and Regression
+  Trees," Wadsworth, 1984 (Cost-Complexity Pruning).
 """
 
 import pickle
