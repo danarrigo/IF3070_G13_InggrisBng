@@ -42,7 +42,14 @@ class LogisticRegression:
         tol: float = 1e-6,
         random_state: int | None = 42,
         verbose: bool = False,
+        optimizer: str = "gd", # 'gd' atau 'adam'
+        beta1: float = 0.9,
+        beta2: float = 0.999,
+        adam_eps: float = 1e-8,
+        class_weight: dict | None = None,
     ):
+        if optimizer not in ("gd", "adam"):
+            raise ValueError("optimizer harus 'gd' atau 'adam'")
         """
         Parameters
         ----------
@@ -72,6 +79,9 @@ class LogisticRegression:
         self.tol = tol
         self.random_state = random_state
         self.verbose = verbose
+        self.optimizer = optimizer
+        self.beta1, self.beta2, self.adam_eps = beta1, beta2, adam_eps
+        self.class_weight = class_weight
 
         # Diisi saat fit()
         self.w_: np.ndarray | None = None
@@ -112,52 +122,68 @@ class LogisticRegression:
         a = self.l1_ratio
         return self.lam * (a * np.sign(w) + (1 - a) * w)
 
-    def _loss(self, X: np.ndarray, y: np.ndarray) -> float:
-        """Log-loss rata-rata + R(w)."""
+    def _loss(self, X, y, sw=None) -> float:
         eps = 1e-12
+        sw = 1.0 if sw is None else sw
         p = np.clip(self._sigmoid(X @ self.w_ + self.b_), eps, 1 - eps)
-        log_loss = -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
+        log_loss = -np.mean(sw * (y * np.log(p) + (1 - y) * np.log(1 - p)))
         return log_loss + self._penalty_value(self.w_)
+
+    def _sample_weight(self, y):
+        """Bobot per sampel dari class_weight (dinormalisasi rata-rata 1)."""
+        if self.class_weight is None:
+            return np.ones_like(y)
+        sw = np.where(y == 1, self.class_weight[1], self.class_weight[0]).astype(float)
+        return sw / sw.mean()
 
     # ------------------------------------------------------------------ #
     # API utama
     # ------------------------------------------------------------------ #
     def fit(self, X, y) -> "LogisticRegression":
-        """Latih model. X: (n, d), y: (n,) berisi 0/1."""
         X, y = self._check_X(X), np.asarray(y, dtype=float).ravel()
         if X.shape[0] != y.shape[0]:
             raise ValueError("Jumlah baris X dan y tidak sama")
-
+        sw = self._sample_weight(y)
         rng = np.random.default_rng(self.random_state)
         self.w_ = np.zeros(X.shape[1])
         self.b_ = 0.0
         self.history_ = {"loss": [], "w": [], "b": []}
         n = X.shape[0]
         batch = n if self.batch_size is None else self.batch_size
+        m = np.zeros(X.shape[1] + 1)  # momen 1 Adam
+        v = np.zeros(X.shape[1] + 1)   # momen 2 Adam
+        t = 0
         prev_loss = np.inf
 
         for epoch in range(self.n_epochs):
-            idx = rng.permutation(n)                 # acak urutan data tiap epoch
+            idx = rng.permutation(n)
             for start in range(0, n, batch):
                 j = idx[start:start + batch]
                 Xb, yb = X[j], y[j]
-                err = self._sigmoid(Xb @ self.w_ + self.b_) - yb      # (p - y)
+                err = (self._sigmoid(Xb @ self.w_ + self.b_) - yb) * sw[j]
                 dw = Xb.T @ err / len(j) + self._penalty_grad(self.w_)
-                db = err.mean()                                       # bias tidak diregularisasi
-                self.w_ -= self.lr * dw
-                self.b_ -= self.lr * db
-
-            loss = self._loss(X, y)
+                db = err.mean()
+                if self.optimizer == "adam":
+                    t += 1
+                    g = np.append(dw, db)
+                    m = self.beta1 * m + (1 - self.beta1) * g
+                    v = self.beta2 * v + (1 - self.beta2) * g * g
+                    langkah = self.lr * (m / (1 - self.beta1 ** t)) / (
+                        np.sqrt(v / (1 - self.beta2 ** t)) + self.adam_eps)
+                    self.w_ -= langkah[:-1]
+                    self.b_ -= langkah[-1]
+                else:
+                    self.w_ -= self.lr * dw
+                    self.b_ -= self.lr * db
+            loss = self._loss(X, y, sw)
             self.history_["loss"].append(loss)
             self.history_["w"].append(self.w_.copy())
             self.history_["b"].append(self.b_)
-
             if self.verbose and epoch % 100 == 0:
                 print(f"epoch {epoch:4d} | loss {loss:.5f}")
-            if abs(prev_loss - loss) < self.tol:     # early stopping
+            if abs(prev_loss - loss) < self.tol:
                 break
             prev_loss = loss
-
         self.n_iter_ = epoch + 1
         return self
 

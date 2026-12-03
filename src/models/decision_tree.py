@@ -22,9 +22,10 @@ class DecisionTree:
         max_depth=8,
         min_samples_leaf=5,
         min_gain=1e-12,
+        ccp_alpha=0.0,
         categorical_features=None,
     ):
-        if min_samples_split < 2 or min_samples_leaf < 1 or min_gain < 0:
+        if min_samples_split < 2 or min_samples_leaf < 1 or min_gain < 0 or ccp_alpha < 0:
             raise ValueError('Invalid splitting parameters.')
 
         if max_depth is not None and max_depth < 0:
@@ -34,6 +35,7 @@ class DecisionTree:
         self.max_depth = max_depth
         self.min_samples_leaf = min_samples_leaf
         self.min_gain = min_gain
+        self.ccp_alpha = ccp_alpha
         self.categorical_features = categorical_features
         self.root = None
 
@@ -49,6 +51,9 @@ class DecisionTree:
 
         self.classes_, labels = np.unique(labels, return_inverse=True)
         self.root = self.build_tree(columns, labels)
+
+        if self.ccp_alpha > 0:
+            self.prune_ccp(self.ccp_alpha)
 
         return self
 
@@ -251,6 +256,51 @@ class DecisionTree:
         values[~known] = self.fill_values[feature_index]
 
         return values
+
+    # ---- implementasi optimasi bonus: Cost-Complexity Pruning ----
+    @staticmethod
+    def _node_error(node):
+        """Jumlah sampel yang salah jika node ini dijadikan daun."""
+        return node.sample_count * (1.0 - node.probabilities.max())
+
+    def _subtree_stats(self, node):
+        """(jumlah daun, total error daun) dari subtree di node."""
+        if not node.children:
+            return 1, self._node_error(node)
+        leaves, err = 0, 0.0
+        for child in node.children.values():
+            l, e = self._subtree_stats(child)
+            leaves += l
+            err += e
+        return leaves, err
+
+    def _weakest_link(self, node, best=None):
+        """Node internal dengan alpha efektif terkecil:
+        alpha(t) = (R(t) - R(T_t)) / (|daun(T_t)| - 1)."""
+        if not node.children:
+            return best
+        leaves, subtree_err = self._subtree_stats(node)
+        alpha = (self._node_error(node) - subtree_err) / (
+            self.root.sample_count * (leaves - 1))
+        if best is None or alpha <= best[0]:   # seri -> pilih yang lebih dalam
+            best = (alpha, node)
+        for child in node.children.values():
+            best = self._weakest_link(child, best)
+        return best
+
+    def prune_ccp(self, ccp_alpha):
+        """Pangkas weakest link berulang selama alpha efektif <= ccp_alpha."""
+        if self.root is None:
+            raise ValueError('Call fit before pruning.')
+        while self.root.children:
+            alpha, node = self._weakest_link(self.root)
+            if alpha > ccp_alpha:
+                break
+            node.children = {}
+            node.feature_index = None
+            node.threshold = None
+            node.information_gain = 0.0
+        return self
 
     def predict(self, X):
         probabilities = self.predict_proba(X)
