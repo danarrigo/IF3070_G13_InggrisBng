@@ -72,4 +72,7 @@ Implementasi from scratch berada di `src/`.
 
 ## Referensi
 
-<!-- TODO -->
+1. A. Beck dan M. Teboulle, "A Fast Iterative Shrinkage-Thresholding Algorithm for Linear Inverse Problems," *SIAM Journal on Imaging Sciences*, vol. 2, no. 1, hlm. 183-202, 2009. Dipakai untuk update L1 (soft-thresholding) pada Linear Regression.
+2. N. Parikh dan S. Boyd, "Proximal Algorithms," *Foundations and Trends in Optimization*, vol. 1, no. 3, hlm. 127-239, 2014. Dipakai untuk proximal gradient descent pada Linear Regression L1.
+
+<!-- TODO: referensi lain -->
