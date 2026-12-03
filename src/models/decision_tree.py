@@ -183,6 +183,7 @@ class DecisionTree:
         ) / sample_count
 
         gains = parent_entropy - weighted_entropy
+        gains = np.round(gains, 12)
         best_index = np.argmax(gains)
         cut = cuts[best_index]
 
@@ -328,7 +329,15 @@ class DecisionTree:
         return best
 
     def prune_ccp(self, ccp_alpha):
-        """Pangkas weakest link berulang selama alpha efektif <= ccp_alpha."""
+        """Cost-Complexity Pruning (Breiman dkk., 1984, Bab 3).
+
+        Untuk setiap node internal t dengan subtree T_t, alpha efektif adalah
+            alpha(t) = (R(t) - R(T_t)) / (|daun(T_t)| - 1)
+        dengan R(.) = error klasifikasi (proporsi sampel salah). Ini kenaikan error per daun
+        yang dihemat jika T_t diganti satu daun. Node dengan alpha terkecil (weakest link)
+        dipangkas berulang selama alpha-nya <= ccp_alpha. ccp_alpha lebih besar berarti
+        pohon lebih kecil: bias naik, varians turun, sehingga overfitting berkurang.
+        """
         if self.root is None:
             raise ValueError('Call fit before pruning.')
         while self.root.children:

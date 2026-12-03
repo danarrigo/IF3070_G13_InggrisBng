@@ -30,8 +30,18 @@ class Binning:
         return df
 
 class BinningMDLP(Binning):
-    """Diskretisasi supervised Fayyad & Irani (1993): potong di titik yang memaksimalkan
-    information gain, berhenti dengan kriteria MDL. Jumlah bin ditentukan data (tanpa n_bins)."""
+    """Diskretisasi supervised MDLP (metode di luar materi kelas).
+
+    Setiap kolom kontinu diurutkan, lalu dipotong rekursif di titik yang memaksimalkan
+    information gain terhadap kelas. Potongan diterima hanya jika
+        Gain > [log2(N-1) + delta] / N,
+        delta = log2(3^k - 2) - [k*E(S) - k1*E(S1) - k2*E(S2)]
+    (kriteria Minimum Description Length), sehingga jumlah bin ditentukan oleh data.
+
+    Referensi: U. M. Fayyad dan K. B. Irani, "Multi-interval discretization of
+    continuous-valued attributes for classification learning," Proc. 13th IJCAI,
+    1022-1027, 1993.
+    """
 
     def __init__(self, maks_diskret=20):
         self.maks_diskret = maks_diskret
